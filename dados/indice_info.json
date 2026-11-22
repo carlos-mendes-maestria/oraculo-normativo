@@ -1,9 +1,9 @@
 {
  "modelo": "Xenova/multilingual-e5-small (onnx/model_quantized.onnx)",
  "dimensao": 384,
- "trechos": 28884,
- "normas": 1745,
- "vigentes": 1582,
+ "trechos": 28897,
+ "normas": 1746,
+ "vigentes": 1583,
  "partes": [
   4000,
   4000,
@@ -12,8 +12,8 @@
   4000,
   4000,
   4000,
-  884
+  897
  ],
- "versao": "9163e51027fd",
- "gerado_em": "2026-11-17 10:19"
+ "versao": "ee82674f8adb",
+ "gerado_em": "2026-11-22 11:00"
 }
