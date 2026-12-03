@@ -1,5 +1,20 @@
 [
  {
+  "data": "2026-12-03",
+  "normas": 1750,
+  "vigentes": 1587,
+  "trechos": 28955,
+  "nota": "Entraram a Resolução nº 578/2026 (pagamento complementar indenizatório aos juízes leigos e mediadores mais produtivos), a Resolução nº 576/2026 (anteprojeto que altera a LC nº 230/2017, cargos da área de Tecnologia), o Provimento nº 65/2026 (recesso forense, feriados de 2027 e suspensão de prazos) e a planilha de grupos de representativos do NUGEP de 27/11. Precedentes do STF: Temas 1503 e 1504 novos (em julgamento), teses dos Temas 1493 e 1500 alteradas e 12 situações alteradas. STJ sem mudanças. Notebook atualizado (vetores de 03/12/2026).",
+  "adicionadas": [
+   "PRECEDENTES - GRUPOS DE REPRESENTATIVOS TJPI 27.11",
+   "Provimento da Presidência nº 65/2026",
+   "Resolução nº 576/2026",
+   "Resolução nº 578/2026"
+  ],
+  "retiradas": [],
+  "revogadas": []
+ },
+ {
   "data": "2026-11-22",
   "normas": 1746,
   "vigentes": 1583,
