@@ -222,7 +222,7 @@ const APELIDOS = [   // nomes sem numero que aparecem nas citacoes
   [/regimento interno/, "Resolucao_02_1987"],
 ];
 const CHAVES_EXTRA = { "Resolucoes|2|1987": "Resolucao_02_1987" };   // RI do TJPI: sem numero no indice do portal
-let porChave = new Map(), porArquivo = new Map(), artigosDe = [];
+let porChave = new Map(), porArquivo = new Map(), artigosDe = [], anexosDe = [];
 
 function grupoTipo(t) {
   t = dobrar(t);
@@ -250,6 +250,37 @@ function montarRemissoes() {
     if (!mapa.has(m[1])) mapa.set(m[1], []);
     if (mapa.get(m[1]).length < 2) mapa.get(m[1]).push(i);   // caput + 1 parte, no maximo
   });
+  // anexos de cada norma ("ANEXO ÚNICO", "ANEXO II"), sem os artigos de regulamento anexo e sem sobra de frase curta
+  anexosDe = normas.map(() => null);
+  trechos.forEach(([n, rot, , txt], i) => {
+    const r = dobrar(rot), m = /^anexo\s+(unico|[ivxl]+|\d+)\b/.exec(r);
+    if (!m || /\bart\./.test(r) || txt.split(/\s+/).length < 15) return;
+    if (!anexosDe[n]) anexosDe[n] = new Map();
+    const l = anexosDe[n].get(m[1]) || [];
+    if (l.length < 2) l.push(i);   // inicio + 1 parte, no maximo
+    anexosDe[n].set(m[1], l);
+  });
+}
+
+// Anexo citado ("conforme o valor constante do Anexo Único", "Altera o Anexo Único do Provimento Conjunto nº 21/2019"):
+// tabela de valores so tem cargos e numeros e nao sai na busca (caso real de 10/12/2026: o valor da diaria, no Anexo Unico
+// do Prov. Conj. 21/2019, ficava alem da 90ª posicao, e o art. 5º, que remete a ele, saia entre os primeiros).
+const RX_ANEXO_CITADO = /\banexo\s+(unico|[ivxl]+|\d+)\b(?:[^.;\n]{0,15}?\b(d[ao]s?\s+(?:resolucao(?:\s+conjunta)?|provimento(?:\s+conjunto)?|lei\s+complementar|lei))\s*(?:n[º°o.]*\s*)?(\d{1,2}\.\d{3}|\d{1,4})(?:\s*\/\s*(\d{2,4}))?)?/g;
+const RX_PEDE_VALOR = /\b(valor|valores|quanto|quanta|tabela|montante|percentual)\b|r\$/;
+const MAX_ANEXOS_CITADOS = 4;
+function anexosCitados(i, pedeValor) {
+  const [origem, rotulo, , texto] = trechos[i], out = [];
+  const proprio = /^anexo\s+(unico|[ivxl]+|\d+)\b/.exec(dobrar(rotulo));   // o proprio anexo nao cita a si mesmo
+  for (const m of dobrar(texto).matchAll(RX_ANEXO_CITADO)) {
+    const n = m[2] ? normaCitada(m[2], m[3], m[4], origem) : origem;
+    if (n === origem && proprio && proprio[1] === m[1]) continue;
+    if (n === undefined || !anexosDe[n] || !anexosDe[n].get(m[1])) continue;
+    const alvo = normas[n];
+    if (n !== origem && (alvo.situacao === "revogada" || alvo.sem_efeito || alvo.superada)) continue;
+    for (const t of anexosDe[n].get(m[1]))
+      if (pedeValor || /(R|US)\$\s*\d/.test(trechos[t][3])) out.push(t);   // sem pergunta de valor, so tabela com valores
+  }
+  return out;
 }
 
 // Cada tema traz sua linha "Situação:"; temas longos viram "(parte N)" e a linha fica em uma so parte.
@@ -323,6 +354,7 @@ function concluirCarga(semModelo) {
 // 10/11/2026: na consulta geral, o prompt levou 3 trechos da Res. 571/2026 e 7 "Art. 2º" de outras resolucoes).
 // Sem o ano, vale a mais recente com aquele numero. A pagina usa a lista na consulta geral (sem pergunta).
 const RX_NORMA_PEDIDA = /\b(resolucao(?:\s+conjunta)?|res\.?|provimento(?:\s+conjunto)?|prov\.?|lei\s+complementar|lc|lei)\s*(?:estadual\s*|tjpi\s*|cgj\s*)*(?:n[º°o.]*\s*)?(\d{1,2}\.\d{3}|\d{1,4})(?:\s*\/\s*(\d{2,4})|,?\s*de\s+\d{1,2}[º°o]?\s+de\s+[a-zç]+\s+de\s+(\d{4})|\s+de\s+(\d{4}))?/;
+const MAX_NORMA_PEDIDA = 8;   // trechos da norma citada pelo numero no topo da lista
 function normaPedida(consulta) {
   const m = RX_NORMA_PEDIDA.exec(dobrar(consulta));
   if (!m) return undefined;
@@ -377,21 +409,41 @@ async function buscar({ id, consulta: digitada, contexto, soVigentes, tipoNorma,
     if (tecnicos) { listas.push(topo(bm25(tecnicos), 100, filtro)); pesos.push(PESO_CONTEXTO); }
   }
   const fixos = tipoNorma && !/recedentes/.test(tipoNorma) ? [] : temasCitados(consulta);
-  const ordem = [...new Set([...fixos, ...(listas.length > 1 ? rrf(listas, pesos) : listas[0])])];
+  let ordem = [...new Set([...fixos, ...(listas.length > 1 ? rrf(listas, pesos) : listas[0])])];
+  // norma citada pelo numero ("Provimento Conjunto 184/2026"): ela vem primeiro, a frente das que so a mencionam
+  // (caso real de 10/12/2026: o Prov. Conj. 184/2026 saia com 1 trecho, seguido de "entra em vigor" de outros provimentos).
+  // So o numero: os trechos na ordem do texto. Numero + assunto: os trechos dela mais parecidos com a pergunta.
+  const np = normaPedida(`${digitada} ${contexto || ""}`);
+  let daNorma = [];
+  if (np !== undefined && !fixos.length) {
+    const resto = termos(dobrar(digitada).replace(RX_NORMA_PEDIDA, " ")).filter((w) => !/^(provimento|resoluca|conjunt|lei|complem|norma|tjpi|cgj|pjpi|secpre|qual|sobre|texto|integra|integral)/.test(w));
+    const deNorma = [];
+    for (let i = 0; i < trechos.length; i++) if (trechos[i][0] === np) deNorma.push(i);
+    if (resto.length) daNorma = ordem.filter((i) => trechos[i][0] === np).slice(0, MAX_NORMA_PEDIDA);
+    if (!daNorma.length) daNorma = deNorma.slice(0, MAX_NORMA_PEDIDA);
+    const s = new Set(daNorma);
+    ordem = [...daNorma, ...ordem.filter((i) => !s.has(i))];
+  }
   const pertinente = avaliador(consulta, ampliada, fixos), fraco = avaliadorFraco(consulta, ampliada);
   const porNorma = new Map(), res = [];
   for (const i of ordem) {
     const n = trechos[i][0];
     const [, rotulo, estrutura, texto, tema] = trechos[i];
-    if ((porNorma.get(n) || 0) >= (tema ? (tipoNorma ? limite : MAX_POR_TRIBUNAL) : maxPorNorma)) continue;
+    if ((porNorma.get(n) || 0) >= (tema ? (tipoNorma ? limite : MAX_POR_TRIBUNAL) : n === np ? Math.max(maxPorNorma, daNorma.length) : maxPorNorma)) continue;
     porNorma.set(n, (porNorma.get(n) || 0) + 1);
     res.push({ idx: i, norma: normas[n], rotulo, estrutura, texto, situacaoTema: sitTema[i], linkTema: tema?.u, suspensao: tema?.n, estadoSuspensao: tema?.e, pertinente: pertinente(i), fraco: !fixos.includes(i) && fraco(i) });
     if (res.length >= limite) break;
   }
   // artigos citados pelos primeiros resultados (a pagina escolhe quais entram no pedido a IA)
-  const citados = {};
+  const citados = {}, pedeValor = RX_PEDE_VALOR.test(dobrar(`${digitada} ${contexto || ""}`));
+  let nAnexos = 0;
   for (const r of res.slice(0, 20)) {
     r.cita = [];
+    for (const t of anexosCitados(r.idx, pedeValor)) {   // anexo primeiro: a tabela e a resposta, o artigo so remete a ela
+      if (t === r.idx || r.cita.includes(t) || (!citados[t] && nAnexos >= MAX_ANEXOS_CITADOS)) continue;
+      r.cita.push(t);
+      if (!citados[t]) { nAnexos++; const [n, rotulo, , texto] = trechos[t]; citados[t] = { norma: normas[n], rotulo, texto, anexo: true }; }
+    }
     for (const t of citacoes(r.idx)) {
       if (t === r.idx || r.cita.includes(t)) continue;
       r.cita.push(t);
@@ -410,7 +462,6 @@ async function buscar({ id, consulta: digitada, contexto, soVigentes, tipoNorma,
   }
   // norma pedida pelo numero: os trechos dela na ordem do texto (preambulo e primeiros artigos dizem o objeto da norma;
   // a ordem de relevancia, com a consulta so com o nome, era arbitraria nas normas longas)
-  const np = normaPedida(`${digitada} ${contexto || ""}`);
   let pedida = [];
   if (np !== undefined) {
     const deNorma = [];

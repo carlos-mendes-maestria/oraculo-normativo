@@ -276,6 +276,8 @@
     {"se": ["remedio", "remedios", "negar medicamento", "negar remedio", "fornecer medicamento", "fornecimento de medicamento", "fornecimento de medicamentos", "reserva do possivel", "previsao orcamentaria", "falta de orcamento"],
      "acrescenta": "fornecimento de remedios medicamentos tratamentos recuperacao da saude direitos fundamentais prescindem de previsao orcamentaria"},
     {"se": ["estrutura a carreira", "estrutura da carreira", "estruturada a carreira", "como e a carreira", "carreira de analista", "carreira de tecnico", "carreira de oficial", "carreira do servidor", "carreiras"],
-     "acrescenta": "carreiras estrutura e atribuicoes das carreiras quadro de pessoal efetivo cargos de provimento efetivo"}
+     "acrescenta": "carreiras estrutura e atribuicoes das carreiras quadro de pessoal efetivo cargos de provimento efetivo"},
+    {"se": ["valor da diaria", "valor das diarias", "valores das diarias", "valor de diaria", "quanto e a diaria", "quanto recebo de diaria", "tabela de diarias", "diaria do servidor", "diarias do servidor"],
+     "acrescenta": "anexo unico tabela cargos dentro do estado fora do estado nacional diaria internacional exterior"}
   ]
 }

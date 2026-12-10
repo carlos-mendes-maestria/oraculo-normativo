@@ -1,7 +1,7 @@
 // Interface do Oraculo: conversa com o worker de busca e monta os cartoes e o pedido para a IA.
 
 const $ = (id) => document.getElementById(id);
-const VERSAO = "e2cee6a480df";   // preenchida por publicar_site.ps1 na copia publicada; vazia no teste local
+const VERSAO = "1291f4711f91";   // preenchida por publicar_site.ps1 na copia publicada; vazia no teste local
 const worker = new Worker("busca.worker.js" + (VERSAO ? `?v=${VERSAO}` : ""), { type: "module" });
 
 // Depois de uma publicacao, quem esta com a pagina antiga no cache recarrega uma vez, na versao nova.
@@ -366,7 +366,7 @@ function montarPedido(assunto, resAssunto, pergunta, resPergunta, citados, lote,
     ...(blocoB.length ? ["TRECHOS ENCONTRADOS PARA A PERGUNTA:", texto(blocoB, inicio + blocoA.length), ""] : []),
     ...blocoTabela,
     ...(blocosCit.length ? [
-      "TRECHOS CITADOS (artigos de normas mencionados nos trechos acima; use-os para completar a resposta quando o trecho remeter a eles):",
+      "TRECHOS CITADOS (artigos e anexos de normas mencionados nos trechos acima; use-os para completar a resposta quando o trecho remeter a eles; tabelas de valores de anexo costumam ser a resposta a perguntas de valor):",
       blocosCit.join("\n\n"),
       "",
     ] : []),
